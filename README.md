@@ -1,9 +1,8 @@
 # POC « Avantages Sportifs » — Sport Data Solution
 
-**Projet P12 — Gérez un projet d'infrastructure (Option B)**  
-**Auteur :** Mikael Godinho  
-**Entreprise cible :** Sport Data Solution (Lattes, Hérault — 161 salariés)  
-**Dépôt GitHub :** [GodiForge/p12-sport-data-solution-poc](https://github.com/GodiForge/p12-sport-data-solution-poc)
+**Projet P12 — Gérez un projet d'infrastructure**  
+**Entreprise :** Sport Data Solution (Lattes, Hérault — 161 salariés)  
+
 
 ---
 
@@ -18,27 +17,81 @@ Ce dépôt contient l'infrastructure complète et reproductible du Proof of Conc
 
 ---
 
-## 2. Architecture technique (8 conteneurs Docker · 100 % événementielle)
+## 2. Architecture technique (8 conteneurs Docker · Médaillon Bronze / Silver / Gold)
 
-L'infrastructure repose sur une architecture médaillon (**Bronze $\rightarrow$ Silver $\rightarrow$ Gold**) pilotée par événements, sans aucune boucle de scrutation (*polling*) :
+L'infrastructure repose sur une architecture **médaillon** (**Bronze** $\rightarrow$ **Silver** $\rightarrow$ **Gold**) 100 % pilotée par événements, sans aucune boucle de scrutation (*polling*). Le diagramme ci-dessous est rendu graphiquement par GitHub (Mermaid) :
 
+```mermaid
+flowchart LR
+    subgraph SRC["1 · Sources & Entrées"]
+        direction TB
+        XLS["📄 Fichiers Excel RH & Sport<br/>(161 salariés)"]
+        POC["📂 Dépôt manuel MinIO<br/>(.json / .csv / .log)"]
+        API["🌐 Webhook Strava V2<br/>FastAPI (:8000 /docs)"]
+    end
+
+    subgraph BRONZE["2 · Couche BRONZE (Données brutes & Streaming)"]
+        direction TB
+        MINIO["🪣 MinIO S3 (:9000 / :9001)<br/>Bucket strava-incoming<br/>(processed/ & rejected/)"]
+        KAFKA["📨 Apache Kafka (:9092)<br/>Topics sds.minio.events & CDC"]
+        PG_RAW["🗄️ PostgreSQL 16 (:5432)<br/>Schémas bruts :<br/>raw_hr & sport_tracking"]
+        DBZ["🔄 Debezium CDC (:8083)<br/>Capture WAL PostgreSQL"]
+        WORKER["⚙️ Worker Python<br/>(sds_python_consumer)"]
+    end
+
+    subgraph SILVER["3 · Couche SILVER (Nettoyage & Standardisation)"]
+        direction TB
+        GMAPS["🗺️ Google Maps Routes API<br/>Calcul & validation distances"]
+        DBT_STG["📐 dbt Staging (Vues SQL)<br/>stg_employees & stg_activities"]
+    end
+
+    subgraph GOLD["4 · Couche GOLD (Décisionnel, Alertes & BI)"]
+        direction TB
+        DBT_MART["🏆 dbt Marts (analytics_dm)<br/>dm_employee_benefits<br/>dm_monthly_kpis<br/>dm_commute_anomalies"]
+        DBT_TEST["✅ dbt Test (8 contrôles)<br/>Qualité bloquante"]
+        AIRFLOW["⏱️ Apache Airflow (:8080)<br/>Batch @daily, Taux 5%→8% & Reset"]
+        PBI["📊 Power BI Desktop<br/>Rapport 3 pages"]
+        SLACK_OK["💬 Slack #avantages-sportifs<br/>Félicitations temps réel"]
+        SLACK_ERR["🚨 Slack #alertes-pipeline<br/>Rejets & incidents"]
+    end
+
+    %% Flux d'entrée
+    XLS --> GMAPS --> PG_RAW
+    POC --> MINIO
+    API -->|"Valide (200)"| MINIO
+    API -.->|"Rejet 422"| SLACK_ERR
+
+    %% Flux Bronze temps réel
+    MINIO -->|"Notification S3 native"| KAFKA
+    KAFKA --> WORKER
+    WORKER -->|"Données valides"| PG_RAW
+    WORKER -.->|"Fichier invalide"| SLACK_ERR
+    PG_RAW -->|"WAL logical"| DBZ --> KAFKA
+
+    %% Flux Silver & Gold
+    PG_RAW --> DBT_STG --> DBT_MART --> DBT_TEST --> PBI
+    AIRFLOW -->|"Orchestration & Simulation"| DBT_STG
+    WORKER -->|"Relance dbt & Slack"| DBT_STG
+    WORKER -->|"Nouvelle séance"| SLACK_OK
+
+    %% Couleurs par couche médaillon
+    classDef bronze fill:#fdf3e7,stroke:#d97706,stroke-width:2px,color:#1f2937;
+    classDef silver fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#1f2937;
+    classDef gold fill:#fefce8,stroke:#ca8a04,stroke-width:2px,color:#1f2937;
+    class MINIO,KAFKA,PG_RAW,DBZ,WORKER bronze;
+    class GMAPS,DBT_STG silver;
+    class DBT_MART,DBT_TEST,AIRFLOW,PBI,SLACK_OK,SLACK_ERR gold;
 ```
-  [ POC : Dépôt fichiers MinIO (.json / .csv / .log) ] ──┐
-                                                          ├──► [ MinIO S3 (strava-incoming) ]
-  [ V2  : Webhook Strava HTTP (FastAPI :8000 /docs) ] ────┘              │
-         │ (Si rejet Pydantic/SQL : quarantined + #alertes-pipeline)     │ Notification S3 native
-         ▼                                                               ▼
-  [ PostgreSQL 16 (raw_hr & sport_tracking) ] ◄── [ Worker Python ] ◄── [ Apache Kafka ]
-         │                                               ▲                     ▲
-         └──► [ Debezium CDC (WAL) ] ────────────────────┴─────────────────────┘
-                     │
-                     ├──► [ Slack (#avantages-sportifs) ]
-                     └──► [ dbt-postgres (Silver & Gold) ] ──► [ Power BI Desktop ]
-                                        ▲
-                          [ Apache Airflow (:8080) ]
-```
 
-### Rôle détaillé de chaque conteneur
+### Correspondance des couches Médaillon
+
+| Couche | Schémas / Emplacements | Contenu et transformations réalisées |
+| :--- | :--- | :--- |
+| **🥉 Bronze (Brut)** | MinIO (`strava-incoming`) + PostgreSQL (`raw_hr`, `sport_tracking`) | Réception des fichiers Excel RH/Sport, des fichiers `.json`/`.csv`/`.log` via MinIO et des requêtes HTTP via FastAPI (`:8000`). Stockage des données brutes (`employees`, `sport_activities`) et transport événementiel via **Kafka** et **Debezium CDC**. |
+| **🥈 Silver (Préparé)** | Cache Google Maps + Vues `dbt` (`stg_employees`, `stg_activities`) | Contrôle des distances domicile-Lattes via **Google Maps Routes API**, typage des montants, conversion des mètres en kilomètres (`distance_km`), calcul des durées en minutes (`duration_min`) et extraction de la période (`year_month`). |
+| **🥇 Gold (Décisionnel)** | PostgreSQL (`analytics_dm`) + **Power BI** + **Slack** | Tables finales prêtes pour l'analyse (`dm_employee_benefits`, `dm_monthly_kpis`, `dm_commute_anomalies`), validées par **8 tests qualité `dbt`**, pilotées par **Airflow** et restituées dans **Power BI** et **Slack**. |
+
+### Rôle détaillé des 8 conteneurs Docker
 
 | # | Nom du conteneur | Technologie / Image | Rôle exact dans l'infrastructure |
 | :--- | :--- | :--- | :--- |
@@ -146,12 +199,14 @@ Ouvrir le fichier `.env` et renseigner les clés externes :
 Toutes les commandes ci-dessous s'exécutent depuis la racine du projet dans PowerShell (avec `.venv` activé et `$env:PYTHONPATH = "."`).
 
 ### Étape 1 — Construire et démarrer les 8 conteneurs Docker
+
 ```powershell
 $env:PYTHONPATH = "."
 $env:PYTHONUTF8 = "1"
 
 docker compose up -d --build --wait
 ```
+
 *Vérification :* les 8 conteneurs (`sds_postgres`, `sds_kafka`, `sds_minio`, `sds_debezium`, `sds_dbt`, `sds_python_consumer`, `sds_fastapi`, `sds_airflow`) doivent apparaître à l'état `Up` / `Healthy` via `docker ps`.
 
 ### Étape 2 — Autoriser l'accès au socket Docker et copier le projet `dbt`
@@ -165,6 +220,7 @@ python -c "import io, subprocess, tarfile; from pathlib import Path; buf = io.By
 ```
 
 ### Étape 3 — Charger les 161 salariés et générer l'historique sportif
+
 1. **Ingestion RH + calcul des distances Google Maps :**
    ```powershell
    python -m src.01_ingest_rh_and_gmaps
@@ -178,18 +234,22 @@ python -c "import io, subprocess, tarfile; from pathlib import Path; buf = io.By
    *Résultat attendu :* `3600 activités historiques générées` dans `sport_tracking.sport_activities`.
 
 ### Étape 4 — Construire les tables analytiques `dbt` (couche Gold)
+
 ```powershell
 docker exec sds_dbt dbt run
 docker exec sds_dbt dbt test
 ```
+
 *Résultat attendu :* `5` modèles créés dans `analytics_dm` et `8` tests qualité réussis (`PASS=8 WARN=0 ERROR=0`).
 
 ### Étape 5 — Activer Kafka, le Push S3 MinIO, Debezium CDC et Airflow
+
 1. **Créer explicitement les deux topics Kafka :**
    ```powershell
    docker exec sds_kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --create --if-not-exists --topic sds.minio.events --partitions 1 --replication-factor 1
    docker exec sds_kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --create --if-not-exists --topic sds.sport_tracking.sport_activities --partitions 1 --replication-factor 1
    ```
+
 2. **Enregistrer la notification S3 native MinIO et le connecteur Debezium CDC :**
    ```powershell
    python -m src.05_register_debezium
@@ -197,6 +257,7 @@ docker exec sds_dbt dbt test
    Start-Sleep -Seconds 3
    docker exec -u root sds_python_consumer chmod 666 /var/run/docker.sock
    ```
+
 3. **Activer les deux DAGs dans Apache Airflow :**
    ```powershell
    docker exec sds_airflow airflow dags unpause sport_data_pipeline
@@ -205,9 +266,11 @@ docker exec sds_dbt dbt test
    ```
 
 ### Étape 6 — Valider l'ensemble de l'infrastructure (Tests End-to-End)
+
 ```powershell
 python -m src.08_validate_e2e
 ```
+
 *Résultat attendu :* les 7 vérifications automatisées passent avec succès (`[SUCCÈS TOTAL]`) et génèrent le rapport `data/processed/e2e_validation_report.json`.
 
 ---
@@ -226,10 +289,9 @@ python -m src.08_validate_e2e
 ## 7. Scénarios de démonstration pas à pas
 
 ### Démonstration 1 — Ingestion par lot CSV via MinIO (Flux Push S3 $\rightarrow$ Kafka $\rightarrow$ Slack & Power BI)
-
 Cette démonstration illustre l'intégration automatique d'un fichier multi-salariés déposé dans la zone brute S3.
 
-1. **Ouvrir l'interface MinIO :** accéder à [http://localhost:9001](http://localhost:9001), se connecter et ouvrir le bucket **`strava-incoming`**.
+1. **Ouvrir l'interface MinIO :** accéder à `http://localhost:9001`, se connecter et ouvrir le bucket **`strava-incoming`**.
 2. **Sélectionner le fichier CSV d'échantillon :** sur le poste local, naviguer dans le dossier du projet jusqu'à :
    ```text
    p12-sport-data-solution-poc\data\samples\2_lot_strava_equipe.csv
@@ -241,13 +303,10 @@ Cette démonstration illustre l'intégration automatique d'un fichier multi-sala
    * **Slack (`#avantages-sportifs`) :** deux messages de félicitations personnalisés apparaissent automatiquement pour *Alexandre Garnier* et *Camille Laurent*.
    * **Power BI Desktop :** ouvrir `powerbi/kpi_sport_data_solution.pbip` et cliquer sur **Actualiser** dans le ruban **Accueil** ; le compteur total d'activités passe immédiatement de **3 600** à **3 602**.
 
----
-
 ### Démonstration 2 — Ingestion temps réel V2 via FastAPI (Cas valide vs Valeur aberrante)
-
 Cette démonstration illustre le point d'entrée HTTP prêt pour le Webhook Strava, agissant comme pare-feu qualité grâce à **Pydantic** et à la vérification dynamique en base **PostgreSQL**.
 
-1. **Ouvrir l'interface Swagger de FastAPI :** accéder à [http://localhost:8000/docs](http://localhost:8000/docs), cliquer sur le bloc vert **`POST /webhook/strava`**, puis sur le bouton **Try it out**. Un modèle JSON pré-rempli apparaît :
+1. **Ouvrir l'interface Swagger de FastAPI :** accéder à `http://localhost:8000/docs`, cliquer sur le bloc vert **`POST /webhook/strava`**, puis sur le bouton **Try it out**. Un modèle JSON pré-rempli apparaît :
    ```json
    {
      "employee_name": "Juliette Mendes",
@@ -271,10 +330,7 @@ Cette démonstration illustre le point d'entrée HTTP prêt pour le Webhook Stra
    * **Quarantaine MinIO :** le JSON rejeté est automatiquement archivé dans le sous-dossier **`rejected/`** (`rejected/webhook_rejete_....json`) pour audit.
    * **Notification immédiate sur Slack (`#alertes-pipeline`) :** une alerte rouge (`🚨 ALERTE WEBHOOK API (FastAPI) — COURSE NON ENREGISTRÉE 🚨`) est publiée dans le canal de supervision avec le détail exact de l'anomalie, garantissant qu'aucune donnée fausse n'est écrite dans PostgreSQL ni affichée dans Power BI.
 
----
-
 ### Démonstration 3 — Simulation financière et réinitialisation via Apache Airflow
-
-1. Ouvrir [http://localhost:8080](http://localhost:8080) (`admin` / `AirflowAdminPwd123!`) et sélectionner le DAG **`sport_data_pipeline`**.
+1. Ouvrir `http://localhost:8080` (`admin` / `AirflowAdminPwd123!`) et sélectionner le DAG **`sport_data_pipeline`**.
 2. **Simuler une hausse de prime à 8 % :** cliquer sur **Trigger DAG w/ config**, laisser le mode `1 - Calculer les primes...`, saisir **`0.08`** dans `bonus_rate` et valider. Après actualisation dans **Power BI Desktop**, le budget total des primes passe automatiquement de **5 %** à **8 %**.
 3. **Remettre l'environnement à l'état initial :** relancer **Trigger DAG w/ config** en choisissant le mode `2 - Reset complet (Supprimer les courses live + remettre le taux à 5 %)`. Toutes les courses de démonstration (`is_live = TRUE`) sont supprimées et la base revient exactement à **3 600 activités** et **5 %**.
