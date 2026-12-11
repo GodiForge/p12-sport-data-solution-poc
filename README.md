@@ -3,7 +3,6 @@
 **Projet P12 — Gérez un projet d'infrastructure**  
 **Entreprise :** Sport Data Solution (Lattes, Hérault — 161 salariés)  
 
-
 ---
 
 ## 1. Présentation du projet et objectifs métier
@@ -19,90 +18,129 @@ Ce dépôt contient l'infrastructure complète et reproductible du Proof of Conc
 
 ## 2. Architecture technique (8 conteneurs Docker · Médaillon Bronze / Silver / Gold)
 
-L'infrastructure repose sur une architecture **médaillon** (**Bronze** $\rightarrow$ **Silver** $\rightarrow$ **Gold**) 100 % pilotée par événements, sans aucune boucle de scrutation (*polling*). Le diagramme ci-dessous est rendu graphiquement par GitHub (Mermaid) :
+L'infrastructure repose sur une architecture **médaillon** (**Bronze** $\rightarrow$ **Silver** $\rightarrow$ **Gold**) 100 % pilotée par événements, sans aucune boucle de scrutation (*polling*). Pour une lecture immédiate sur GitHub sans zoomer, l'architecture est présentée ci-dessous en **vue globale**, puis détaillée **couche par couche**.
+
+### Vue d'ensemble du flux de données
 
 ```mermaid
 flowchart LR
-    subgraph SRC["1 · Sources & Entrées"]
-        direction TB
-        XLS["📄 Fichiers Excel RH & Sport<br/>(161 salariés)"]
-        POC["📂 Dépôt manuel MinIO<br/>(.json / .csv / .log)"]
-        API["🌐 Webhook Strava V2<br/>FastAPI (:8000 /docs)"]
-    end
+    IN["📥 1 · Sources<br/>Excel RH/Sport · MinIO · FastAPI"]
+    BR["🥉 2 · BRONZE<br/>Zone brute S3, Kafka, PostgreSQL & Debezium"]
+    SI["🥈 3 · SILVER<br/>Google Maps API & Vues dbt Staging"]
+    GO["🥇 4 · GOLD<br/>Tables dbt Marts, Airflow, Power BI & Slack"]
 
-    subgraph BRONZE["2 · Couche BRONZE (Données brutes & Streaming)"]
-        direction TB
-        MINIO["🪣 MinIO S3 (:9000 / :9001)<br/>Bucket strava-incoming<br/>(processed/ & rejected/)"]
-        KAFKA["📨 Apache Kafka (:9092)<br/>Topics sds.minio.events & CDC"]
-        PG_RAW["🗄️ PostgreSQL 16 (:5432)<br/>Schémas bruts :<br/>raw_hr & sport_tracking"]
-        DBZ["🔄 Debezium CDC (:8083)<br/>Capture WAL PostgreSQL"]
-        WORKER["⚙️ Worker Python<br/>(sds_python_consumer)"]
-    end
+    IN ==> BR ==> SI ==> GO
 
-    subgraph SILVER["3 · Couche SILVER (Nettoyage & Standardisation)"]
-        direction TB
-        GMAPS["🗺️ Google Maps Routes API<br/>Calcul & validation distances"]
-        DBT_STG["📐 dbt Staging (Vues SQL)<br/>stg_employees & stg_activities"]
-    end
+    classDef inStyle fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#1e3a8a;
+    classDef brStyle fill:#fdf3e7,stroke:#d97706,stroke-width:2px,color:#78350f;
+    classDef siStyle fill:#f1f5f9,stroke:#475569,stroke-width:2px,color:#1e293b;
+    classDef goStyle fill:#fefce8,stroke:#ca8a04,stroke-width:2px,color:#713f12;
 
-    subgraph GOLD["4 · Couche GOLD (Décisionnel, Alertes & BI)"]
-        direction TB
-        DBT_MART["🏆 dbt Marts (analytics_dm)<br/>dm_employee_benefits<br/>dm_monthly_kpis<br/>dm_commute_anomalies"]
-        DBT_TEST["✅ dbt Test (8 contrôles)<br/>Qualité bloquante"]
-        AIRFLOW["⏱️ Apache Airflow (:8080)<br/>Batch @daily, Taux 5%→8% & Reset"]
-        PBI["📊 Power BI Desktop<br/>Rapport 3 pages"]
-        SLACK_OK["💬 Slack #avantages-sportifs<br/>Félicitations temps réel"]
-        SLACK_ERR["🚨 Slack #alertes-pipeline<br/>Rejets & incidents"]
-    end
-
-    %% Flux d'entrée
-    XLS --> GMAPS --> PG_RAW
-    POC --> MINIO
-    API -->|"Valide (200)"| MINIO
-    API -.->|"Rejet 422"| SLACK_ERR
-
-    %% Flux Bronze temps réel
-    MINIO -->|"Notification S3 native"| KAFKA
-    KAFKA --> WORKER
-    WORKER -->|"Données valides"| PG_RAW
-    WORKER -.->|"Fichier invalide"| SLACK_ERR
-    PG_RAW -->|"WAL logical"| DBZ --> KAFKA
-
-    %% Flux Silver & Gold
-    PG_RAW --> DBT_STG --> DBT_MART --> DBT_TEST --> PBI
-    AIRFLOW -->|"Orchestration & Simulation"| DBT_STG
-    WORKER -->|"Relance dbt & Slack"| DBT_STG
-    WORKER -->|"Nouvelle séance"| SLACK_OK
-
-    %% Couleurs par couche médaillon
-    classDef bronze fill:#fdf3e7,stroke:#d97706,stroke-width:2px,color:#1f2937;
-    classDef silver fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#1f2937;
-    classDef gold fill:#fefce8,stroke:#ca8a04,stroke-width:2px,color:#1f2937;
-    class MINIO,KAFKA,PG_RAW,DBZ,WORKER bronze;
-    class GMAPS,DBT_STG silver;
-    class DBT_MART,DBT_TEST,AIRFLOW,PBI,SLACK_OK,SLACK_ERR gold;
+    class IN inStyle;
+    class BR brStyle;
+    class SI siStyle;
+    class GO goStyle;
 ```
 
-### Correspondance des couches Médaillon
+---
 
-| Couche | Schémas / Emplacements | Contenu et transformations réalisées |
-| :--- | :--- | :--- |
-| **🥉 Bronze (Brut)** | MinIO (`strava-incoming`) + PostgreSQL (`raw_hr`, `sport_tracking`) | Réception des fichiers Excel RH/Sport, des fichiers `.json`/`.csv`/`.log` via MinIO et des requêtes HTTP via FastAPI (`:8000`). Stockage des données brutes (`employees`, `sport_activities`) et transport événementiel via **Kafka** et **Debezium CDC**. |
-| **🥈 Silver (Préparé)** | Cache Google Maps + Vues `dbt` (`stg_employees`, `stg_activities`) | Contrôle des distances domicile-Lattes via **Google Maps Routes API**, typage des montants, conversion des mètres en kilomètres (`distance_km`), calcul des durées en minutes (`duration_min`) et extraction de la période (`year_month`). |
-| **🥇 Gold (Décisionnel)** | PostgreSQL (`analytics_dm`) + **Power BI** + **Slack** | Tables finales prêtes pour l'analyse (`dm_employee_benefits`, `dm_monthly_kpis`, `dm_commute_anomalies`), validées par **8 tests qualité `dbt`**, pilotées par **Airflow** et restituées dans **Power BI** et **Slack**. |
+### 🥉 Étape 1 — Couche BRONZE (Ingestion temps réel, Streaming & Stockage brut)
+
+La couche **Bronze** réceptionne les données brutes, filtre les anomalies dès l'entrée et assure leur transport événementiel vers la base relationnelle.
+
+```mermaid
+flowchart TD
+    subgraph ENTREES["Sources d'entrée"]
+        direction LR
+        E1["📄 Excel RH & Sport<br/>(161 salariés)"]
+        E2["📂 Fichiers MinIO<br/>(.json / .csv / .log)"]
+        E3["🌐 FastAPI (:8000)<br/>Webhook Strava V2"]
+    end
+
+    MINIO["🪣 MinIO S3 (:9000)<br/>Bucket strava-incoming"]
+    KAFKA["📨 Apache Kafka (:9092)<br/>Topics S3 & CDC"]
+    WORKER["⚙️ Worker Python<br/>(sds_python_consumer)"]
+    PG["🗄️ PostgreSQL 16 (:5432)<br/>Schémas raw_hr & sport_tracking"]
+    DBZ["🔄 Debezium CDC (:8083)<br/>Lecture WAL logique"]
+    ERR["🚨 Quarantaine rejected/<br/>+ Alerte Slack #alertes-pipeline"]
+
+    E1 -->|"Script 01"| PG
+    E2 --> MINIO
+    E3 -->|"Valide (200)"| MINIO
+    E3 -.->|"Rejet Pydantic (422)"| ERR
+
+    MINIO -->|"Event S3 natif"| KAFKA
+    KAFKA --> WORKER
+    WORKER -->|"Données valides + processed/"| PG
+    WORKER -.->|"Fichier invalide"| ERR
+    PG -->|"WAL"| DBZ --> KAFKA
+
+    classDef bronze fill:#fdf3e7,stroke:#d97706,stroke-width:2px,color:#1f2937;
+    classDef alert fill:#fef2f2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d;
+    class MINIO,KAFKA,WORKER,PG,DBZ bronze;
+    class ERR alert;
+```
+
+---
+
+### 🥈 Étape 2 — Couche SILVER (Nettoyage, Enrichissement & Standardisation)
+
+La couche **Silver** fiabilise les données brutes : elle calcule les distances routières réelles et standardise les unités de mesure via des vues SQL `dbt`.
+
+```mermaid
+flowchart LR
+    PG_B["🗄️ PostgreSQL Bronze<br/>raw_hr.employees<br/>sport_tracking.sport_activities"]
+    GMAPS["🗺️ Google Maps Routes API<br/>Distance domicile ↔ Lattes<br/>& règles 15 km / 25 km"]
+    STG["📐 dbt Staging (Vues Silver)<br/>stg_employees & stg_activities<br/>(mètres → km, durées min, YYYY-MM)"]
+
+    PG_B --> GMAPS --> STG
+
+    classDef silver fill:#f1f5f9,stroke:#64748b,stroke-width:2px,color:#1f2937;
+    class GMAPS,STG silver;
+```
+
+---
+
+### 🥇 Étape 3 — Couche GOLD (Modélisation décisionnelle, Orchestration & Restitution)
+
+La couche **Gold** produit les tables finales prêtes pour l'analyse, vérifie leur qualité par **8 tests bloquants** et alimente les outils métiers en temps réel ou en batch quotidien.
+
+```mermaid
+flowchart TD
+    STG_IN["📐 Vues Silver (stg_employees & stg_activities)"]
+    MART["🏆 dbt Marts — Schéma analytics_dm<br/>dm_employee_benefits · dm_monthly_kpis · dm_commute_anomalies"]
+    TEST["✅ dbt Test (8 contrôles qualité)<br/>Unicité, non-nullité, dates et distances"]
+    AIRFLOW["⏱️ Apache Airflow (:8080)<br/>Batch @daily, Taux 5% → 8% & Reset"]
+
+    subgraph RESTIT["Restitution & Animation"]
+        direction LR
+        PBI["📊 Power BI Desktop<br/>Tableau de bord 3 pages"]
+        SLACK["💬 Slack #avantages-sportifs<br/>Félicitations temps réel"]
+    end
+
+    STG_IN --> MART --> TEST
+    AIRFLOW -->|"Orchestration & Simulation"| MART
+    TEST --> PBI
+    TEST --> SLACK
+
+    classDef gold fill:#fefce8,stroke:#ca8a04,stroke-width:2px,color:#1f2937;
+    class MART,TEST,AIRFLOW,PBI,SLACK gold;
+```
+
+---
 
 ### Rôle détaillé des 8 conteneurs Docker
 
-| # | Nom du conteneur | Technologie / Image | Rôle exact dans l'infrastructure |
-| :--- | :--- | :--- | :--- |
-| **1** | `sds_postgres` | `postgres:16-alpine` | Héberge la base métier `sport_data_db` (`raw_hr`, `sport_tracking`, `analytics_dm`) avec journalisation logique (`wal_level=logical`) ainsi que la base interne d'Airflow. |
-| **2** | `sds_kafka` | `apache/kafka:3.9.1` | Broker de messages en mode KRaft (`:9092`) transportant les événements S3 (`sds.minio.events`) et les changements de base de données (`sds.sport_tracking.sport_activities`). |
-| **3** | `sds_minio` | `pgsty/silo` (S3) | Stockage objet compatible S3 (`:9000` API, `:9001` console web) recevant les fichiers bruts dans le bucket `strava-incoming` et émettant nativement des notifications vers Kafka. |
-| **4** | `sds_debezium` | `quay.io/debezium/connect:2.6` | Connecteur Change Data Capture (`:8083`) lisant le journal WAL de PostgreSQL pour publier en temps réel chaque nouvelle activité sportive dans Kafka. |
-| **5** | `sds_dbt` | `ghcr.io/dbt-labs/dbt-postgres:1.8.2` | Exécute les transformations SQL (`dbt run`) et les **8 tests de qualité** (`dbt test`) pour alimenter le datamart `analytics_dm`. |
-| **6** | `sds_python_consumer` | `sds_worker:latest` (Python 3.12) | Worker événementiel unique : lit les fichiers déposés dans MinIO, contrôle leur cohérence, insère en base (`processed/`) ou met en quarantaine (`rejected/`), publie sur Slack et relance `dbt`. |
-| **7** | `sds_airflow` | `apache/airflow:2.9.3-python3.12` | Orchestrateur (`:8080`) gérant le batch quotidien (`@daily`), la simulation du taux de prime ($5\,\% \rightarrow 8\,\%$), la réinitialisation des tests et la purge des archives MinIO. |
-| **8** | `sds_fastapi` | `sds_worker:latest` (FastAPI) | Porte d'entrée HTTP (`:8000`) préparée pour le Webhook Strava : contrôle les types avec **Pydantic** et vérifie l'existence du salarié et du sport dans **PostgreSQL** avant dépôt dans MinIO. |
+| # | Nom du conteneur | Technologie / Image | Couche | Rôle exact dans l'infrastructure |
+| :--- | :--- | :--- | :--- | :--- |
+| **1** | `sds_postgres` | `postgres:16-alpine` | Bronze / Gold | Héberge la base métier `sport_data_db` (`raw_hr`, `sport_tracking`, `analytics_dm`) avec journalisation logique (`wal_level=logical`) ainsi que la base interne d'Airflow. |
+| **2** | `sds_kafka` | `apache/kafka:3.9.1` | Bronze | Broker de messages en mode KRaft (`:9092`) transportant les événements S3 (`sds.minio.events`) et les changements de base de données (`sds.sport_tracking.sport_activities`). |
+| **3** | `sds_minio` | `pgsty/silo` (S3) | Bronze | Stockage objet compatible S3 (`:9000` API, `:9001` console web) recevant les fichiers bruts dans le bucket `strava-incoming` et émettant nativement des notifications vers Kafka. |
+| **4** | `sds_debezium` | `quay.io/debezium/connect:2.6` | Bronze | Connecteur Change Data Capture (`:8083`) lisant le journal WAL de PostgreSQL pour publier en temps réel chaque nouvelle activité sportive dans Kafka. |
+| **5** | `sds_dbt` | `ghcr.io/dbt-labs/dbt-postgres:1.8.2` | Silver / Gold | Exécute les transformations SQL (`dbt run`) et les **8 tests de qualité** (`dbt test`) pour alimenter le datamart `analytics_dm`. |
+| **6** | `sds_python_consumer` | `sds_worker:latest` (Python 3.12) | Bronze / Gold | Worker événementiel unique : lit les fichiers déposés dans MinIO, contrôle leur cohérence, insère en base (`processed/`) ou met en quarantaine (`rejected/`), publie sur Slack et relance `dbt`. |
+| **7** | `sds_airflow` | `apache/airflow:2.9.3-python3.12` | Gold | Orchestrateur (`:8080`) gérant le batch quotidien (`@daily`), la simulation du taux de prime ($5\,\% \rightarrow 8\,\%$), la réinitialisation des tests et la purge des archives MinIO. |
+| **8** | `sds_fastapi` | `sds_worker:latest` (FastAPI) | Bronze | Porte d'entrée HTTP (`:8000`) préparée pour le Webhook Strava : contrôle les types avec **Pydantic** et vérifie l'existence du salarié et du sport dans **PostgreSQL** avant dépôt dans MinIO. |
 
 ---
 
