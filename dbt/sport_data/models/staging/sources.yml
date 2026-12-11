@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: raw_hr
+    schema: raw_hr
+    tables:
+      - name: employees
+  - name: sport_tracking
+    schema: sport_tracking
+    tables:
+      - name: sport_activities

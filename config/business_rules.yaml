@@ -1,0 +1,21 @@
+company:
+  name: "Sport Data Solution"
+  office_address: "1362 Av. des Platanes, 34970 Lattes, France"
+commute_validation:
+  walking_running_max_km: 15.0
+  cycling_scooter_other_max_km: 25.0
+  eligible_commute_modes:
+    - "Vélo"
+    - "Trottinette"
+    - "Course à pied"
+    - "Marche"
+    - "Marche/running"
+    - "Vélo/Trottinette/Autres"
+benefits:
+  commute_bonus_rate: 0.05
+  wellness_days_granted: 5
+  min_activities_per_year: 15
+simulation:
+  history_months: 12
+  target_total_activities: 3600
+  random_seed: 42

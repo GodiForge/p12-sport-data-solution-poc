@@ -1,0 +1,296 @@
+table 'analytics_dm dm_employee_benefits'
+	lineageTag: e1000001-0000-4000-8000-000000000001
+
+	measure 'Effectif Total' = COUNTROWS('analytics_dm dm_employee_benefits')
+		formatString: #,##0
+		lineageTag: m1000001-0000-4000-8000-000000000001
+
+	measure 'Bénéficiaires Prime' = CALCULATE(COUNTROWS('analytics_dm dm_employee_benefits'), 'analytics_dm dm_employee_benefits'[is_bonus_eligible] = TRUE())
+		formatString: #,##0
+		lineageTag: m1000001-0000-4000-8000-000000000002
+
+	measure 'Bénéficiaires Bien-être' = CALCULATE(COUNTROWS('analytics_dm dm_employee_benefits'), 'analytics_dm dm_employee_benefits'[is_wellness_eligible] = TRUE())
+		formatString: #,##0
+		lineageTag: m1000001-0000-4000-8000-000000000003
+
+	measure 'Coût Total Primes (€)' = SUM('analytics_dm dm_employee_benefits'[annual_bonus_eur])
+		formatString: #,##0.00" €"
+		lineageTag: m1000001-0000-4000-8000-000000000004
+
+	measure 'Valorisation Jours Bien-être (€)' = SUM('analytics_dm dm_employee_benefits'[estimated_wellness_cost_eur])
+		formatString: #,##0.00" €"
+		lineageTag: m1000001-0000-4000-8000-000000000005
+
+	measure 'Impact Financier Global (€)' = SUM('analytics_dm dm_employee_benefits'[total_advantage_cost_eur])
+		formatString: #,##0.00" €"
+		lineageTag: m1000001-0000-4000-8000-000000000006
+
+	measure 'Total Jours Bien-être' = SUM('analytics_dm dm_employee_benefits'[wellness_days_granted])
+		formatString: #,##0
+		lineageTag: m1000001-0000-4000-8000-000000000007
+
+	measure 'Taux Prime Actif (%)' = AVERAGE('analytics_dm dm_employee_benefits'[bonus_rate_pct]) / 100
+		formatString: 0.0%
+		lineageTag: m1000001-0000-4000-8000-000000000008
+
+	measure 'Distance Moyenne Trajet (km)' = AVERAGE('analytics_dm dm_employee_benefits'[commute_distance_km])
+		formatString: #,##0.00" km"
+		lineageTag: m1000001-0000-4000-8000-000000000009
+
+	measure 'Nb Anomalies Trajet' = CALCULATE(COUNTROWS('analytics_dm dm_employee_benefits'), LEFT('analytics_dm dm_employee_benefits'[commute_validation_status], 8) = "ANOMALIE")
+		formatString: #,##0
+		lineageTag: m1000001-0000-4000-8000-000000000010
+
+	measure 'Taux Éligibles Prime' =
+			
+			DIVIDE(
+			    CALCULATE(COUNTROWS('analytics_dm dm_employee_benefits'), 'analytics_dm dm_employee_benefits'[is_bonus_eligible] = TRUE()),
+			    COUNTROWS('analytics_dm dm_employee_benefits'),
+			    0
+			)
+		formatString: 0.0\ %;-0.0\ %;0.0\ %
+		lineageTag: 094ea9c6-05ec-4ae1-9054-09ea916c47b9
+
+	measure 'Taux Éligibles Bien-être' =
+			
+			DIVIDE(
+			    CALCULATE(COUNTROWS('analytics_dm dm_employee_benefits'), 'analytics_dm dm_employee_benefits'[is_wellness_eligible] = TRUE()),
+			    COUNTROWS('analytics_dm dm_employee_benefits'),
+			    0
+			)
+		formatString: 0.0\ %;-0.0\ %;0.0\ %
+		lineageTag: c30d0a2a-e821-4e82-bcdc-c80f7154f340
+
+	column employee_id
+		dataType: int64
+		formatString: 0
+		lineageTag: e1000002-0000-4000-8000-000000000001
+		summarizeBy: none
+		sourceColumn: employee_id
+
+		annotation SummarizationSetBy = Automatic
+
+	column last_name
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000002
+		summarizeBy: none
+		sourceColumn: last_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column first_name
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000003
+		summarizeBy: none
+		sourceColumn: first_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column birth_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: e1000002-0000-4000-8000-000000000004
+		summarizeBy: none
+		sourceColumn: birth_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column business_unit
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000005
+		summarizeBy: none
+		sourceColumn: business_unit
+
+		annotation SummarizationSetBy = Automatic
+
+	column hire_date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: e1000002-0000-4000-8000-000000000006
+		summarizeBy: none
+		sourceColumn: hire_date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column annual_gross_salary
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000007
+		summarizeBy: sum
+		sourceColumn: annual_gross_salary
+
+		annotation SummarizationSetBy = Automatic
+
+	column contract_type
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000008
+		summarizeBy: none
+		sourceColumn: contract_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column paid_leave_days
+		dataType: int64
+		formatString: 0
+		lineageTag: e1000002-0000-4000-8000-000000000009
+		summarizeBy: sum
+		sourceColumn: paid_leave_days
+
+		annotation SummarizationSetBy = Automatic
+
+	column home_address
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000010
+		summarizeBy: none
+		sourceColumn: home_address
+
+		annotation SummarizationSetBy = Automatic
+
+	column commute_mode
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000011
+		summarizeBy: none
+		sourceColumn: commute_mode
+
+		annotation SummarizationSetBy = Automatic
+
+	column declared_sport
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000012
+		summarizeBy: none
+		sourceColumn: declared_sport
+
+		annotation SummarizationSetBy = Automatic
+
+	column commute_distance_km
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000013
+		summarizeBy: average
+		sourceColumn: commute_distance_km
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_commute_valid
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: e1000002-0000-4000-8000-000000000014
+		summarizeBy: none
+		sourceColumn: is_commute_valid
+
+		annotation SummarizationSetBy = Automatic
+
+	column commute_validation_status
+		dataType: string
+		lineageTag: e1000002-0000-4000-8000-000000000015
+		summarizeBy: none
+		sourceColumn: commute_validation_status
+
+		annotation SummarizationSetBy = Automatic
+
+	column activities_12m
+		dataType: int64
+		formatString: 0
+		lineageTag: e1000002-0000-4000-8000-000000000016
+		summarizeBy: sum
+		sourceColumn: activities_12m
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_distance_km_12m
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000017
+		summarizeBy: sum
+		sourceColumn: total_distance_km_12m
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_duration_hours_12m
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000018
+		summarizeBy: sum
+		sourceColumn: total_duration_hours_12m
+
+		annotation SummarizationSetBy = Automatic
+
+	column bonus_rate_pct
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000019
+		summarizeBy: average
+		sourceColumn: bonus_rate_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_bonus_eligible
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: e1000002-0000-4000-8000-000000000020
+		summarizeBy: none
+		sourceColumn: is_bonus_eligible
+
+		annotation SummarizationSetBy = Automatic
+
+	column annual_bonus_eur
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000021
+		summarizeBy: sum
+		sourceColumn: annual_bonus_eur
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_wellness_eligible
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: e1000002-0000-4000-8000-000000000022
+		summarizeBy: none
+		sourceColumn: is_wellness_eligible
+
+		annotation SummarizationSetBy = Automatic
+
+	column wellness_days_granted
+		dataType: int64
+		formatString: 0
+		lineageTag: e1000002-0000-4000-8000-000000000023
+		summarizeBy: sum
+		sourceColumn: wellness_days_granted
+
+		annotation SummarizationSetBy = Automatic
+
+	column estimated_wellness_cost_eur
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000024
+		summarizeBy: sum
+		sourceColumn: estimated_wellness_cost_eur
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_advantage_cost_eur
+		dataType: double
+		lineageTag: e1000002-0000-4000-8000-000000000025
+		summarizeBy: sum
+		sourceColumn: total_advantage_cost_eur
+
+		annotation SummarizationSetBy = Automatic
+
+	column last_computed_at
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: e1000002-0000-4000-8000-000000000026
+		summarizeBy: none
+		sourceColumn: last_computed_at
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'analytics_dm dm_employee_benefits' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "sport_data_db", [CreateNavigationProperties=false]),
+				    analytics_dm_dm_employee_benefits = Source{[Schema="analytics_dm",Item="dm_employee_benefits"]}[Data]
+				in
+				    analytics_dm_dm_employee_benefits
+
+	annotation PBI_ResultType = Table
+

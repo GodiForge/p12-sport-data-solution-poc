@@ -1,0 +1,7 @@
+{
+  "employee_name": "Juliette Mendes",
+  "sport_type": "Course à pied",
+  "distance_km": -5.2,
+  "duration_min": -15,
+  "comment": "Test course en erreur (distance et durée négatives)"
+}

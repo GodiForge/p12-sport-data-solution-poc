@@ -1,0 +1,21 @@
+name: 'sport_data'
+version: '1.0.0'
+config-version: 2
+profile: 'sport_data'
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+vars:
+  bonus_rate: 0.05
+  wellness_days: 5
+  min_activities_per_year: 15
+models:
+  sport_data:
+    staging:
+      +materialized: view
+      +schema: analytics_dm
+    marts:
+      +materialized: table
+      +schema: analytics_dm

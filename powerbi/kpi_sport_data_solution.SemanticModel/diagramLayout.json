@@ -1,0 +1,87 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 1136.6221629171368,
+            "y": 75.8700739488292
+          },
+          "nodeIndex": "analytics_dm dm_commute_anomalies",
+          "nodeLineageTag": "e2000001-0000-4000-8000-000000000001",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50.000000000000014,
+            "y": 101.74014789765846
+          },
+          "nodeIndex": "analytics_dm dm_employee_benefits",
+          "nodeLineageTag": "e1000001-0000-4000-8000-000000000001",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 618.41040181545577,
+            "y": -50
+          },
+          "nodeIndex": "analytics_dm dm_monthly_kpis",
+          "nodeLineageTag": "35126d54-dbf1-4520-ac01-f794c89780f3",
+          "size": {
+            "height": 296,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 902.62216291713685,
+            "y": -36.378697769078769
+          },
+          "nodeIndex": "Dim Période",
+          "nodeLineageTag": "d2000001-0000-4000-8000-000000000001",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 334.202255104609,
+            "y": 123.50798980942301
+          },
+          "nodeIndex": "Dim Sports",
+          "nodeLineageTag": "d1000001-0000-4000-8000-000000000001",
+          "size": {
+            "height": 104,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "Toutes les tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "Toutes les tables",
+  "defaultDiagram": "Toutes les tables"
+}

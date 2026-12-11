@@ -1,0 +1,268 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.7.0/schema.json",
+  "name": "20000000000000000009",
+  "position": {
+    "x": 471.73252279635261,
+    "y": 227.59878419452889,
+    "z": 9000,
+    "height": 234.40729483282675,
+    "width": 792.70516717325233,
+    "tabOrder": 9000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "analytics_dm dm_commute_anomalies"
+                    }
+                  },
+                  "Property": "employee_id"
+                }
+              },
+              "queryRef": "analytics_dm dm_commute_anomalies.employee_id",
+              "nativeQueryRef": "employee_id",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "analytics_dm dm_commute_anomalies"
+                    }
+                  },
+                  "Property": "first_name"
+                }
+              },
+              "queryRef": "analytics_dm dm_commute_anomalies.first_name",
+              "nativeQueryRef": "first_name",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "analytics_dm dm_commute_anomalies"
+                    }
+                  },
+                  "Property": "last_name"
+                }
+              },
+              "queryRef": "analytics_dm dm_commute_anomalies.last_name",
+              "nativeQueryRef": "last_name",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "analytics_dm dm_commute_anomalies"
+                    }
+                  },
+                  "Property": "home_address"
+                }
+              },
+              "queryRef": "analytics_dm dm_commute_anomalies.home_address",
+              "nativeQueryRef": "home_address",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "analytics_dm dm_commute_anomalies"
+                    }
+                  },
+                  "Property": "commute_mode"
+                }
+              },
+              "queryRef": "analytics_dm dm_commute_anomalies.commute_mode",
+              "nativeQueryRef": "commute_mode",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "analytics_dm dm_commute_anomalies"
+                    }
+                  },
+                  "Property": "commute_distance_km"
+                }
+              },
+              "queryRef": "analytics_dm dm_commute_anomalies.commute_distance_km",
+              "nativeQueryRef": "commute_distance_km",
+              "active": true
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "analytics_dm dm_commute_anomalies"
+                    }
+                  },
+                  "Property": "commute_validation_status"
+                }
+              },
+              "queryRef": "analytics_dm dm_commute_anomalies.commute_validation_status",
+              "nativeQueryRef": "commute_validation_status",
+              "active": true
+            }
+          ]
+        }
+      }
+    },
+    "visualContainerObjects": {
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#FFFFFF'"
+                    }
+                  }
+                }
+              }
+            },
+            "transparency": {
+              "expr": {
+                "Literal": {
+                  "Value": "0D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "border": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#DCE1E7'"
+                    }
+                  }
+                }
+              }
+            },
+            "width": {
+              "expr": {
+                "Literal": {
+                  "Value": "1D"
+                }
+              }
+            },
+            "radius": {
+              "expr": {
+                "Literal": {
+                  "Value": "6D"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "dropShadow": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#E2E8F0'"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Alertes & Anomalies Remontées (Table dm_commute_anomalies)'"
+                }
+              }
+            },
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#0F2942'"
+                    }
+                  }
+                }
+              }
+            },
+            "fontSize": {
+              "expr": {
+                "Literal": {
+                  "Value": "11D"
+                }
+              }
+            },
+            "bold": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

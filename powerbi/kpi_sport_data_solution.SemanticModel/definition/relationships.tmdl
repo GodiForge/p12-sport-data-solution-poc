@@ -1,0 +1,12 @@
+relationship rel_monthly_sport
+	fromColumn: 'analytics_dm dm_monthly_kpis'.sport_type
+	toColumn: 'Dim Sports'.Sport
+
+relationship rel_emp_sport
+	fromColumn: 'analytics_dm dm_employee_benefits'.declared_sport
+	toColumn: 'Dim Sports'.Sport
+
+relationship rel_monthly_periode
+	fromColumn: 'analytics_dm dm_monthly_kpis'.year_month
+	toColumn: 'Dim Période'.year_month
+

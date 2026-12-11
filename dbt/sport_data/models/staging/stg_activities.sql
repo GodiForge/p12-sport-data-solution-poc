@@ -1,0 +1,1 @@
+SELECT id, employee_id, start_date, end_date, sport_type, distance_m, COALESCE(distance_m, 0) / 1000.0 AS distance_km, EXTRACT(EPOCH FROM (end_date - start_date)) / 60.0 AS duration_min, TO_CHAR(start_date, 'YYYY-MM') AS year_month, comment, is_live FROM {{ source('sport_tracking', 'sport_activities') }}

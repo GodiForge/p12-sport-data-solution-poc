@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "kpi_sport_data_solution"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "143df107-bb5f-4d59-8f01-6a8b6c50106b"
+  }
+}

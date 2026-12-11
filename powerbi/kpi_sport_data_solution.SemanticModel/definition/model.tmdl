@@ -1,0 +1,23 @@
+model Model
+	culture: fr-FR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: fr-FR
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["analytics_dm dm_employee_benefits","analytics_dm dm_monthly_kpis","analytics_dm dm_commute_anomalies","Dim Sports","Dim Période"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table 'analytics_dm dm_employee_benefits'
+ref table 'analytics_dm dm_monthly_kpis'
+ref table 'analytics_dm dm_commute_anomalies'
+ref table 'Dim Sports'
+ref table 'Dim Période'
+ref table DateTableTemplate_2617a340-ee93-4e64-a7a5-1dda78bc3c1e
+
+ref cultureInfo fr-FR
+

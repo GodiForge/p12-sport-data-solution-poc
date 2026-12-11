@@ -1,0 +1,16 @@
+version: 2
+models:
+  - name: dm_employee_benefits
+    columns:
+      - name: employee_id
+        data_tests: [unique, not_null]
+      - name: annual_gross_salary
+        data_tests: [not_null]
+      - name: annual_bonus_eur
+        data_tests: [not_null]
+  - name: dm_monthly_kpis
+    columns:
+      - name: year_month
+        data_tests: [not_null]
+      - name: sport_type
+        data_tests: [not_null]

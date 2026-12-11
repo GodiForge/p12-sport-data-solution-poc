@@ -1,0 +1,26 @@
+.env
+!.env.example
+.venv/
+.vscode/
+docs/
+livrables/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+data/raw/*.xlsx
+data/processed/*
+!data/processed/.gitkeep
+airflow/logs/*
+!airflow/logs/.gitkeep
+dbt/sport_data/target/
+dbt/sport_data/dbt_packages/
+*.log
+# Exclusions système et caches automatiques GodiForge
+AppData/
+*.pyc
+Desktop/
+Temp/
+Logs/
+node_modules/
+dist/
+build/

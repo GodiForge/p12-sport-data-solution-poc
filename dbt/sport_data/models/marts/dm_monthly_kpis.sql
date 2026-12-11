@@ -1,0 +1,1 @@
+SELECT year_month, sport_type, COUNT(*)::int AS activities_count, COUNT(DISTINCT employee_id)::int AS unique_employees, ROUND(SUM(distance_km)::numeric, 2) AS total_distance_km, ROUND((SUM(duration_min) / 60.0)::numeric, 2) AS total_duration_hours FROM {{ ref('stg_activities') }} GROUP BY year_month, sport_type ORDER BY year_month ASC, activities_count DESC

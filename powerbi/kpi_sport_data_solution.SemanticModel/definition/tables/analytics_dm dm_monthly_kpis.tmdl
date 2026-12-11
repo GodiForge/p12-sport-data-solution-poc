@@ -1,0 +1,80 @@
+table 'analytics_dm dm_monthly_kpis'
+	lineageTag: 35126d54-dbf1-4520-ac01-f794c89780f3
+
+	measure 'Total Activités (12 mois)' = SUM('analytics_dm dm_monthly_kpis'[activities_count])
+		formatString: #,##0
+		lineageTag: m2000001-0000-4000-8000-000000000001
+
+	measure 'Distance Totale Sport (km)' = SUM('analytics_dm dm_monthly_kpis'[total_distance_km])
+		formatString: #,##0.0" km"
+		lineageTag: m2000001-0000-4000-8000-000000000002
+
+	measure 'Durée Totale Sport (h)' = SUM('analytics_dm dm_monthly_kpis'[total_duration_hours])
+		formatString: #,##0.0" h"
+		lineageTag: m2000001-0000-4000-8000-000000000003
+
+	column year_month
+		dataType: string
+		lineageTag: f61a8b55-9ff7-41ac-b347-fa3cb4ff005b
+		summarizeBy: none
+		sourceColumn: year_month
+
+		annotation SummarizationSetBy = Automatic
+
+	column sport_type
+		dataType: string
+		lineageTag: b95eb48f-40ae-4443-a0a0-8a56817d8c29
+		summarizeBy: none
+		sourceColumn: sport_type
+
+		annotation SummarizationSetBy = Automatic
+
+	column activities_count
+		dataType: int64
+		formatString: 0
+		lineageTag: 52133fea-84b3-4475-b5f3-5cf3d926f3ea
+		summarizeBy: sum
+		sourceColumn: activities_count
+
+		annotation SummarizationSetBy = Automatic
+
+	column unique_employees
+		dataType: int64
+		formatString: 0
+		lineageTag: 42804c0e-4d66-4672-acbe-680f3d84d5be
+		summarizeBy: sum
+		sourceColumn: unique_employees
+
+		annotation SummarizationSetBy = Automatic
+
+	column total_distance_km
+		dataType: double
+		lineageTag: 873e572a-3268-41b5-bfff-43dddb645268
+		summarizeBy: sum
+		sourceColumn: total_distance_km
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column total_duration_hours
+		dataType: double
+		lineageTag: 51dbdc81-af96-40c6-b08c-2eab5820f308
+		summarizeBy: sum
+		sourceColumn: total_duration_hours
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition 'analytics_dm dm_monthly_kpis' = m
+		mode: import
+		source =
+				let
+				    Source = PostgreSQL.Database("localhost:5432", "sport_data_db", [CreateNavigationProperties=false]),
+				    analytics_dm_dm_monthly_kpis = Source{[Schema="analytics_dm",Item="dm_monthly_kpis"]}[Data]
+				in
+				    analytics_dm_dm_monthly_kpis
+
+	annotation PBI_ResultType = Table
+

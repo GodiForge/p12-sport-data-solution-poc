@@ -1,0 +1,1 @@
+SELECT employee_id, last_name, first_name, birth_date, business_unit, hire_date, annual_gross_salary::numeric(12,2) AS annual_gross_salary, contract_type, paid_leave_days, home_address, commute_mode, declared_sport, commute_distance_km, is_commute_valid, commute_validation_status FROM {{ source('raw_hr', 'employees') }}
