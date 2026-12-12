@@ -410,5 +410,135 @@
         }
       ]
     }
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "5d4356743a6cb9fcd332",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "employee_id"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "e4006edaceddb204ce6c",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "first_name"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "09bf0e2a4592633a2073",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "last_name"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "9dbd5671a4705c909783",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "business_unit"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "45c9d0a3d1122c70ee85",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "annual_gross_salary"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "1a7772b585a4baef9fe2",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "annual_bonus_eur"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "46b39df47b477c4017bb",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "activities_12m"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "581ecc895f9b762867a2",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "wellness_days_granted"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "9a9318e74c4ba477782a",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "analytics_dm dm_employee_benefits"
+              }
+            },
+            "Property": "total_advantage_cost_eur"
+          }
+        },
+        "type": "Advanced"
+      }
+    ]
   }
 }

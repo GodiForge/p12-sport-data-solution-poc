@@ -30,8 +30,9 @@ table 'Dim Période'
 		source =
 				let
 				    Source = PostgreSQL.Database("localhost:5432", "sport_data_db", [CreateNavigationProperties=false]),
-				    TMonthly = Source{[Schema="analytics_dm",Item="dm_monthly_kpis"]}[Data],
-				    P1 = Table.Distinct(Table.SelectColumns(TMonthly, {"year_month"})),
+				    TAct = Source{[Schema="sport_tracking",Item="sport_activities"]}[Data],
+				    AddYM = Table.AddColumn(Table.SelectColumns(TAct, {"start_date"}), "year_month", each Date.ToText(DateTime.Date([start_date]), "yyyy-MM"), type text),
+				    P1 = Table.Distinct(Table.SelectColumns(AddYM, {"year_month"})),
 				    AddAnnee = Table.AddColumn(P1, "Année", each Text.Start([year_month], 4), type text),
 				    AddMois = Table.AddColumn(AddAnnee, "Mois", each Text.End([year_month], 2), type text),
 				    Typed = Table.TransformColumnTypes(AddMois, {{"year_month", type text}, {"Année", type text}, {"Mois", type text}})

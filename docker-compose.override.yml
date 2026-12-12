@@ -1,0 +1,5 @@
+services:
+  python_consumer:
+    volumes:
+      - ./data:/app/data
+      - ./src:/app/src
