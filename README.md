@@ -1,8 +1,7 @@
 # POC « Avantages Sportifs » — Sport Data Solution
 
 **Projet P12 — Gérez un projet d'infrastructure**  
-
-**Entreprise :** Sport Data Solution (Lattes, Hérault — 161 salariés)  
+**Entreprise :** Sport Data Solution (Lattes, Hérault — 161 salariés)
 
 ---
 
@@ -13,7 +12,7 @@ Ce dépôt contient l'infrastructure complète et reproductible du Proof of Conc
 ### Règles métier implémentées
 * **Prime « Mobilité Douce » (5 % du salaire brut annuel, simulable jusqu'à 8 % dans Airflow) :** attribuée aux salariés déclarant venir travailler à pied, en course à pied ($\le 15\text{ km}$), à vélo, en trottinette ou assimilé ($\le 25\text{ km}$). Les distances réelles sont calculées depuis le domicile jusqu'au siège de Lattes via **Google Maps Routes API** (avec cache local persistant `gmaps_cache.json` et repli géographique par code postal).
 * **Jours « Bien-Être » (5 jours supplémentaires par an) :** attribués aux salariés ayant enregistré au moins **15 activités sportives** sur les 12 derniers mois glissants.
-* **Animation interne & gouvernance :** félicitations automatiques publiées sur **Slack** (`#avantages-sportifs`) à chaque nouvelle séance valide, et alertes immédiates sur `#alertes-pipeline` en cas de donnée aberrante ou d'incident technique.
+* **Animation interne et gouvernance :** félicitations automatiques publiées sur **Slack** (`#avantages-sportifs`) à chaque nouvelle séance valide, et alertes immédiates sur `#alertes-pipeline` en cas de donnée aberrante ou d'incident technique.
 
 ---
 
@@ -160,7 +159,7 @@ p12-sport-data-solution-poc/
 │   └── init_db.sh                        # Création des schémas, tables, REPLICA IDENTITY et publication CDC
 ├── data/
 │   ├── raw/                              # À alimenter manuellement avec les 2 fichiers Excel sources RH & Sport
-│   ├── samples/                          # Jeu d'échantillons prêt pour les démonstrations
+│   ├── samples/                          # Jeu d'échantillons prêt pour les tests d'ingestion
 │   │   ├── 1_course_juliette_strava.json # Activité unitaire valide (JSON)
 │   │   ├── 2_lot_strava_equipe.csv       # Lot multi-salariés valide (CSV)
 │   │   ├── 3_flux_applicatif.log         # Flux applicatif valide (LOG)
@@ -173,7 +172,7 @@ p12-sport-data-solution-poc/
 │   ├── 04_kafka_slack_consumer.py        # Worker événementiel Kafka (ingestion MinIO + CDC Debezium + Slack + dbt)
 │   ├── 05_register_debezium.py           # Configuration du Push S3 MinIO -> Kafka et du connecteur Debezium
 │   ├── 06_insert_live_activity.py        # Insertion ou suppression manuelle d'activités de test (is_live=TRUE)
-│   ├── 07_demo_controller.py             # Contrôleur de démonstration (passage prime à 8 % ou reset à 5 %)
+│   ├── 07_demo_controller.py             # Contrôleur de simulation (passage prime à 8 % ou reset à 5 %)
 │   ├── 08_validate_e2e.py                # Suite complète des 7 tests automatisés de bout en bout
 │   └── 09_strava_webhook_api.py          # API FastAPI (validation Pydantic + SQL, alertes FR et dépôt MinIO)
 ├── dbt/
@@ -202,57 +201,69 @@ p12-sport-data-solution-poc/
 ## 4. Prérequis et installation étape par étape
 
 ### 4.1. Prérequis système et fichiers sources
-* **Docker Desktop** démarré (moteur Linux activé).
-* **Python 3.12** installé sur le poste.
+* **Docker** et **Docker Compose** (moteur Linux actif, sous Linux ou Windows via Docker Desktop).
+* **Python 3.12** installé sur la machine hôte.
 * **Fichiers sources confidentiels :** placer les deux classeurs Excel fournis par l'entreprise (`Données+RH.xlsx` et `Données+Sportive.xlsx`) dans le dossier `data/raw/` (ces fichiers sont ignorés par Git pour protéger les données personnelles).
 
 ### 4.2. Clonage du dépôt et création de l'environnement Python
-Ouvrir un terminal **PowerShell** et exécuter les commandes suivantes :
+Exécuter les commandes suivantes depuis un terminal à la racine du dépôt :
 
-```powershell
-git clone https://github.com/GodiForge/p12-sport-data-solution-poc.git
+```bash
+git clone [https://github.com/GodiForge/p12-sport-data-solution-poc.git](https://github.com/GodiForge/p12-sport-data-solution-poc.git)
 cd p12-sport-data-solution-poc
 
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+
+# Activation sur Linux / macOS :
+source .venv/bin/activate
+# Activation sur Windows (PowerShell) :
+# .\.venv\Scripts\Activate.ps1
+
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4.3. Configuration des variables d'environnement (`.env`)
-Copier le modèle `.env.example` vers `.env` :
+### 4.3. Récupération des clés API / Webhooks et configuration du fichier `.env`
 
-```powershell
-Copy-Item .env.example .env
+Copier le fichier modèle vers `.env` :
+
+```bash
+cp .env.example .env
 ```
 
-Ouvrir le fichier `.env` et renseigner les clés externes :
-1. **`GOOGLE_MAPS_API_KEY` :** clé générée depuis Google Cloud Console avec uniquement l'API **Routes API** activée.
-2. **`SLACK_WEBHOOK_URL` :** URL du *Incoming Webhook* Slack pointant vers le canal `#avantages-sportifs`.
-3. **`SLACK_ALERT_WEBHOOK_URL` :** URL du *Incoming Webhook* Slack pointant vers le canal `#alertes-pipeline`.
-4. *(Optionnel en POC)* **`STRAVA_*` :** identifiants d'application Strava pour le passage en production V2.
+Renseigner ensuite les clés externes dans `.env` :
+
+1. **Clé Google Maps (`GOOGLE_MAPS_API_KEY`) :**
+   * Créer ou sélectionner un projet sur [Google Cloud Console](https://console.cloud.google.com/) (avec facturation activée ; crédit mensuel gratuit inclus).
+   * Ouvrir **API et services $\rightarrow$ Bibliothèque**, rechercher **`Routes API`** et cliquer sur **Activer**.
+   * Ouvrir **API et services $\rightarrow$ Identifiants $\rightarrow$ Créer des identifiants $\rightarrow$ Clé API**, restreindre la clé à **`Routes API`**, puis copier la valeur (`AIzaSy...`) dans `.env`.
+   * *(Note : si aucune clé n'est fournie, le script applique automatiquement un calcul de distance de repli par code postal autour de Lattes.)*
+2. **Webhooks Slack (`SLACK_WEBHOOK_URL` et `SLACK_ALERT_WEBHOOK_URL`) :**
+   * Créer deux canaux dans l'espace de travail Slack : **`#avantages-sportifs`** (félicitations) et **`#alertes-pipeline`** (alertes techniques et rejets).
+   * Se rendre sur [api.slack.com/apps](https://api.slack.com/apps), cliquer sur **Create New App $\rightarrow$ From scratch**, puis activer **Incoming Webhooks** dans le menu de gauche.
+   * Cliquer deux fois sur **Add New Webhook to Workspace** (une première fois vers `#avantages-sportifs`, une seconde fois vers `#alertes-pipeline`) et copier les deux URLs générées (`https://hooks.slack.com/services/...`) dans `.env`.
+3. **Identifiants Webhook Strava *(optionnel en POC, prévu pour la production V2)* (`STRAVA_*`) :**
+   * Créer une application sur [strava.com/settings/api](https://www.strava.com/settings/api) pour obtenir `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` et un `STRAVA_REFRESH_TOKEN` (scope `activity:read_all`), et choisir un jeton libre pour `STRAVA_WEBHOOK_VERIFY_TOKEN`.
+   * Lors du passage en production V2, exposer `sds_fastapi` (`:8000`) en HTTPS et enregistrer l'URL de callback `/webhook/strava` auprès de l'API Strava (`POST /api/v3/push_subscriptions`).
 
 ---
 
 ## 5. Démarrage et alimentation de l'infrastructure (ordre exact)
 
-Toutes les commandes ci-dessous s'exécutent depuis la racine du projet dans PowerShell (avec `.venv` activé et `$env:PYTHONPATH = "."`).
+Toutes les commandes ci-dessous s'exécutent depuis la racine du projet avec l'environnement virtuel `.venv` activé.
 
 ### Étape 1 — Construire et démarrer les 8 conteneurs Docker
 
-```powershell
-$env:PYTHONPATH = "."
-$env:PYTHONUTF8 = "1"
-
+```bash
 docker compose up -d --build --wait
 ```
 
 *Vérification :* les 8 conteneurs (`sds_postgres`, `sds_kafka`, `sds_minio`, `sds_debezium`, `sds_dbt`, `sds_python_consumer`, `sds_fastapi`, `sds_airflow`) doivent apparaître à l'état `Up` / `Healthy` via `docker ps`.
 
 ### Étape 2 — Autoriser l'accès au socket Docker et copier le projet `dbt`
-Permet à Airflow et au worker Python d'exécuter `dbt` (et le DAG RH) dans les conteneurs cibles, et charge les modèles SQL dans `sds_dbt:/dbt_project` :
+Permet à Airflow et au worker Python de piloter `dbt` (et la synchronisation RH) dans les conteneurs cibles, et copie les modèles SQL dans `sds_dbt:/dbt_project` :
 
-```powershell
+```bash
 docker exec -u root sds_airflow chmod 666 /var/run/docker.sock
 docker exec -u root sds_python_consumer chmod 666 /var/run/docker.sock
 
@@ -262,20 +273,20 @@ python -c "import io, subprocess, tarfile; from pathlib import Path; buf = io.By
 ### Étape 3 — Charger les 161 salariés et générer l'historique sportif
 
 1. **Ingestion RH (UPSERT) + calcul des distances Google Maps :**
-   ```powershell
+   ```bash
    python -m src.01_ingest_rh_and_gmaps
    ```
-   *Résultat attendu :* `161 salariés synchronisés` dans `raw_hr.employees` avec validation des trajets domicile-travail (`NULL` SQL garanti pour les modes non éligibles).
+   *Résultat attendu :* `161 salariés synchronisés` dans `raw_hr.employees` avec validation des trajets domicile-travail (`68` trajets valides, `NULL` SQL garanti pour les modes non éligibles).
 
 2. **Génération des 3 600 activités historiques (12 mois glissants) :**
-   ```powershell
+   ```bash
    python -m src.02_generate_strava_history
    ```
    *Résultat attendu :* `3600 activités historiques générées` dans `sport_tracking.sport_activities` (avec `is_live = FALSE`).
 
 ### Étape 4 — Construire les tables analytiques `dbt` (couche Gold)
 
-```powershell
+```bash
 docker exec sds_dbt dbt run
 docker exec sds_dbt dbt test
 ```
@@ -285,21 +296,21 @@ docker exec sds_dbt dbt test
 ### Étape 5 — Activer Kafka, le Push S3 MinIO, Debezium CDC et les 3 DAGs Airflow
 
 1. **Créer explicitement les deux topics Kafka :**
-   ```powershell
+   ```bash
    docker exec sds_kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --create --if-not-exists --topic sds.minio.events --partitions 1 --replication-factor 1
    docker exec sds_kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --create --if-not-exists --topic sds.sport_tracking.sport_activities --partitions 1 --replication-factor 1
    ```
 
 2. **Enregistrer la notification S3 native MinIO et le connecteur Debezium CDC :**
-   ```powershell
+   ```bash
    python -m src.05_register_debezium
    docker restart sds_python_consumer
-   Start-Sleep -Seconds 3
+   python -c "import time; time.sleep(3)"
    docker exec -u root sds_python_consumer chmod 666 /var/run/docker.sock
    ```
 
 3. **Activer les trois DAGs dans Apache Airflow :**
-   ```powershell
+   ```bash
    docker exec sds_airflow airflow dags unpause sport_data_pipeline
    docker exec sds_airflow airflow dags unpause hr_daily_sync
    docker exec sds_airflow airflow dags unpause minio_archive_cleanup
@@ -308,7 +319,7 @@ docker exec sds_dbt dbt test
 
 ### Étape 6 — Valider l'ensemble de l'infrastructure (Tests End-to-End)
 
-```powershell
+```bash
 python -m src.08_validate_e2e
 ```
 
@@ -318,39 +329,41 @@ python -m src.08_validate_e2e
 
 ## 6. Accès aux interfaces web de supervision
 
-| Service | URL locale | Identifiants par défaut (`.env`) | Usage |
+Les identifiants indiqués ci-dessous correspondent aux **valeurs locales par défaut définies dans `.env.example`** pour le POC (à personnaliser dans `.env` hors environnement local).
+
+| Service | URL locale | Identifiants POC (`.env.example`) | Usage |
 | :--- | :--- | :--- | :--- |
-| **Console MinIO (S3)** | `http://localhost:9001` | `minioadmin` / `MinioStrongPwd123!` | Dépôt manuel de fichiers et consultation de `processed/` et `rejected/`. |
-| **Documentation FastAPI (V2)** | `http://localhost:8000/docs` | Aucun (accès direct) | Interface interactive Swagger pour tester l'ingestion Webhook Strava. |
+| **Console MinIO (S3)** | `http://localhost:9001` | `minioadmin` / `MinioStrongPwd123!` | Consultation du bucket `strava-incoming` (`processed/` et `rejected/`) ou dépôt manuel de fichiers. |
+| **Documentation FastAPI (V2)** | `http://localhost:8000/docs` | Aucun (accès direct) | Interface Swagger interactive pour tester la réception Webhook Strava (`POST /webhook/strava`). |
 | **Apache Airflow** | `http://localhost:8080` | `admin` / `AirflowAdminPwd123!` | Pilotage des 3 DAGs : simulation taux ($5\,\% \rightarrow 8\,\%$), synchro RH UPSERT, reset et purge MinIO. |
 | **Power BI Desktop** | `powerbi/kpi_sport_data_solution.pbip` | `sds_admin` / `ChangeMeStrongPwd123!` | Actualisation des tableaux de bord connectés à `localhost:5432` (`analytics_dm`). |
 
 ---
 
-## 7. Scénarios de démonstration pas à pas
+## 7. Fonctionnement détaillé des flux de bout en bout
 
-### Démonstration 1 — Ingestion temps réel V2 via FastAPI (Rejet `422` & Alerte Slack `#alertes-pipeline`)
-Cette démonstration illustre le point d'entrée HTTP prêt pour le Webhook Strava, agissant comme pare-feu qualité grâce à **Pydantic** et à la vérification dynamique en base **PostgreSQL**.
+Une fois les 8 conteneurs démarrés, l'ensemble de la chaîne fonctionne automatiquement sans intervention manuelle, selon trois circuits complémentaires :
 
-1. **Ouvrir l'interface Swagger de FastAPI :** accéder à `http://localhost:8000/docs`, cliquer sur le bloc vert **`POST /webhook/strava`**, puis sur le bouton **Try it out**.
-2. **Saisir une valeur aberrante (`HTTP 422`) :** remplacer `"distance_km": 10.8` par **`"distance_km": -10.8`** (ou saisir un salarié inconnu) et cliquer sur **Execute** :
-   * **Blocage immédiat par FastAPI :** l'API rejette la requête avec un code **`422 Unprocessable Entity`** et affiche un message explicite en français.
-   * **Quarantaine MinIO :** le JSON rejeté est archivé automatiquement dans **`rejected/`** (`rejected/webhook_rejete_....json`) pour audit.
-   * **Notification immédiate sur Slack (`#alertes-pipeline`) :** une alerte rouge (`🚨 ALERTE WEBHOOK API (FastAPI) — COURSE NON ENREGISTRÉE 🚨`) est publiée avec le détail de l'anomalie, garantissant qu'aucune donnée fausse n'est écrite dans PostgreSQL ni affichée dans Power BI.
-   *(Note : avec une valeur valide, FastAPI renvoie `HTTP 200` et dépose le JSON à la racine du bucket MinIO `strava-incoming`, déclenchant le même circuit temps réel que ci-dessous.)*
+### 7.1. Réception API temps réel et pare-feu qualité (`FastAPI` $\rightarrow$ `MinIO` / Quarantaine)
+* **Point d'entrée externe (`sds_fastapi` sur `:8000`) :** exposé pour recevoir les événements envoyés par Strava (`GET /webhook/strava` pour le challenge de souscription OAuth2 et `POST /webhook/strava` pour les nouvelles séances) ou tout autre système applicatif tiers (testable via `http://localhost:8000/docs`).
+* **Contrôle strict avant stockage :** à chaque requête `POST`, FastAPI valide le typage et les bornes via **Pydantic** (`distance_km >= 0`, `duration_min > 0`, interdiction des champs inconnus) et vérifie en direct dans **PostgreSQL** que le salarié (`raw_hr.employees`) et le sport existent.
+* **Routage selon la validité :**
+  * **Donnée valide (`HTTP 200`) :** l'API sérialise l'activité en JSON et la dépose à la racine du bucket MinIO **`strava-incoming`**, déclenchant aussitôt le circuit événementiel ci-dessous.
+  * **Donnée aberrante ou salarié inconnu (`HTTP 422`) :** la requête est bloquée avant toute écriture en base. Le payload rejeté est archivé dans **`rejected/`** sur MinIO et une alerte détaillée est publiée instantanément dans Slack (**`#alertes-pipeline`**).
 
-### Démonstration 2 — Ingestion par lot CSV via MinIO (Flux Push S3 $\rightarrow$ Kafka $\rightarrow$ Slack & Power BI)
-Cette démonstration illustre l'intégration événementielle en temps réel d'un fichier multi-salariés déposé dans la zone brute S3.
+### 7.2. Traitement événementiel 100 % Push (`MinIO S3` $\rightarrow$ `Kafka` $\rightarrow$ `PostgreSQL` $\rightarrow$ `Debezium CDC` $\rightarrow$ `Slack` & `dbt`)
+Ce circuit traite aussi bien les JSON déposés par FastAPI que les fichiers déposés directement dans MinIO (`.json` unitaire, `.csv` multi-salariés ou `.log` applicatif, comme ceux fournis dans `data/samples/`) :
+* **Notification S3 native vers Kafka :** dès qu'un fichier arrive à la racine de `strava-incoming`, MinIO émet nativement un événement S3 dans le topic Kafka **`sds.minio.events`** (aucune boucle de scrutation).
+* **Ingestion en base Bronze (`sds_python_consumer`) :** le worker Python consomme l'événement, contrôle chaque ligne (salarié connu, distance et durée cohérentes), insère les activités valides dans **`sport_tracking.sport_activities`** avec le marqueur **`is_live = TRUE`**, puis déplace le fichier source dans **`processed/`** (ou dans **`rejected/`** avec alerte sur `#alertes-pipeline` si une ligne est invalide).
+* **Capture CDC en continu (`Debezium` $\rightarrow$ `Kafka`) :** PostgreSQL écrit l'insertion dans son journal de transactions (**WAL logique**). Le connecteur **Debezium** (`:8083`) capte ce changement et publie l'événement dans le topic Kafka **`sds.sport_tracking.sport_activities`**.
+* **Animation Slack et recalcul Gold automatique :** le worker consomme l'événement CDC (filtré sur `is_live = TRUE`), publie un message de félicitations personnalisé sur Slack (**`#avantages-sportifs`**) et déclenche automatiquement **`dbt run`** suivi de **`dbt test`** (8 contrôles qualité).
+* **Actualisation Power BI :** les tables du schéma Gold **`analytics_dm`** étant recalculées en moins de 2 secondes, un clic sur **Actualiser** dans **Power BI Desktop** met immédiatement à jour le compteur d'activités (ex. passage de `3 600` à `3 602` après l'import d'un lot CSV de deux séances) et l'éligibilité aux jours bien-être.
 
-1. **Ouvrir l'interface MinIO :** accéder à `http://localhost:9001`, se connecter et ouvrir le bucket **`strava-incoming`**.
-2. **Déposer le fichier CSV d'échantillon à la racine :** glisser-déposer `data/samples/2_lot_strava_equipe.csv` (contenant deux activités valides pour **Alexandre Garnier** et **Camille Laurent**) **à la racine** de `strava-incoming`.
-3. **Observer le traitement événementiel en quelques secondes :**
-   * **MinIO :** `2_lot_strava_equipe.csv` déclenche une notification S3 native vers Kafka et se retrouve archivé avec horodatage dans **`processed/`**.
-   * **Slack (`#avantages-sportifs`) :** deux messages de félicitations personnalisés apparaissent automatiquement (car les lignes sont insérées avec `is_live = TRUE`).
-   * **Power BI Desktop :** ouvrir `powerbi/kpi_sport_data_solution.pbip` et cliquer sur **Actualiser** ; le compteur total d'activités passe immédiatement de **3 600** à **3 602**.
-
-### Démonstration 3 — Simulation financière, Synchronisation RH et Réinitialisation via Apache Airflow
-1. Ouvrir `http://localhost:8080` (`admin` / `AirflowAdminPwd123!`) et sélectionner le DAG **`sport_data_pipeline`**.
-2. **Simuler une hausse de prime à 8 % :** cliquer sur **Trigger DAG w/ config**, laisser le mode `1 - Calculer les primes...`, saisir **`0.08`** dans `bonus_rate` et valider. Après actualisation dans **Power BI Desktop**, le budget total des primes passe de **172,48 K€** (`5 %`) à **275,97 K€** (`8 %`), et l'impact global de **284,41 K€** à **387,90 K€**.
-3. **Remettre l'environnement à l'état initial :** relancer **Trigger DAG w/ config** en choisissant le mode `2 - Reset complet (Supprimer les courses live + remettre le taux à 5 %)`. Toutes les courses de démonstration (`is_live = TRUE`) sont supprimées et la base revient exactement à **3 600 activités** et **5 %**.
-4. *(Synchronisation RH quotidienne)* Le DAG **`hr_daily_sync`** s'exécute automatiquement chaque nuit à **`02h00`** (ou manuellement en **Mode 1 UPSERT**) pour mettre à jour les salariés et calculer uniquement les nouveaux trajets via le cache Google Maps **sans supprimer l'historique sportif**.
+### 7.3. Orchestration quotidienne, calcul des trajets et simulation budgétaire (`Apache Airflow` & `Power BI`)
+En complément du temps réel, **Apache Airflow** (`:8080`) pilote trois DAGs pour la maintenance et le pilotage financier :
+* **Synchronisation RH quotidienne (`hr_daily_sync` à `02h00`) :** met à jour `raw_hr.employees` en mode **UPSERT** à partir des fichiers RH (nouvelles embauches, changements d'adresse, de salaire ou de mode de transport) **sans supprimer l'historique sportif**. Les distances domicile-Lattes sont calculées via **Google Maps Routes API** uniquement pour les nouvelles adresses grâce au cache local `gmaps_cache.json`, puis les seuils métier (`15 km` à pied/course, `25 km` à vélo/trottinette) sont réévalués.
+* **Calcul nocturne et simulation budgétaire (`sport_data_pipeline` à minuit `@daily` ou à la demande) :**
+  * **Exécution nocturne :** glisse automatiquement la fenêtre des **12 derniers mois (`365` jours)** pour recalculer l'éligibilité aux **5 jours bien-être** (`>= 15` séances) et vérifie les 8 tests qualité `dbt`.
+  * **Simulation de taux sans modifier le code :** depuis l'interface Airflow (*Trigger DAG w/ config*), le paramètre `bonus_rate` permet de tester une hausse de la prime mobilité (par exemple `0.08` pour **8 %** au lieu de `0.05` pour **5 %**). Après actualisation dans **Power BI Desktop**, le budget annuel des primes passe de **172,48 K€** (`5 %`) à **275,97 K€** (`8 %`), et l'impact financier global de **284,41 K€** à **387,90 K€**.
+  * **Réinitialisation :** le mode reset de `sport_data_pipeline` supprime les activités de test (`is_live = TRUE`) et replace le taux à `5 %`, ramenant la base à son socle initial de **3 600 activités** et **172,48 K€** de primes.
+* **Purge des archives S3 (`minio_archive_cleanup`) :** permet de nettoyer ponctuellement les dossiers `processed/` et `rejected/` dans MinIO.
